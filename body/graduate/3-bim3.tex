@@ -150,7 +150,7 @@ e_{v}=\mathrm{concat}\left[\sin\!\left(\frac{2\pi v}{P}\right), \cos\!\left(\fra
 \end{equation}
 对月份、年内日、小时、分钟和星期等周期项分别进行编码，周期分别为 $12$、$366$、$24$、$60$ 和 $7$。历史时间戳和未来时间戳分别编码为 ${E}^{hist}$ 和 ${E}^{future}$。得到线性项和周期项的编码后，按照“年、月、日、时、分、星期”的顺序进行拼接，作为每个时间戳的最终编码。
 
-为捕捉历史与未来时间戳之间的双向依赖，模块包含两个对称的交叉注意力分支，即前视层和回顾层。对第 $i$ 个尺度，前视层以历史时间戳嵌入作为查询、未来时间戳嵌入作为键和值，输出未来上下文特征；回顾层以未来时间戳嵌入作为查询、历史时间戳嵌入作为键和值，输出历史上下文特征。通过这种双向交叉注意力，时间依赖先通过时间戳交互被捕获，再被融入时间序列数据中，为预测提供额外上下文。
+为捕捉历史与未来时间戳之间的双向依赖，模块包含两个对称的交叉注意力分支，即前视时间戳层和回顾时间戳层。对第 $i$ 个尺度，前视时间戳层以该尺度下历史时间戳的特征作为查询（$Q$），以同一尺度下未来时间戳的特征作为键（$K$）和值（$V$），输出携带未来上下文并与历史区间对齐的前视特征；回顾时间戳层则相反，以该尺度下未来时间戳的特征作为查询，以同一尺度下历史时间戳的特征作为键和值，输出携带历史上下文并与未来区间对齐的回顾特征。通过这种双向交叉注意力，历史与未来时间戳之间的依赖先被显式捕获，再被融入时间序列数据中，为预测提供额外上下文。
 
 \noindent\textbf{时序特征融合\ \ } 在得到多尺度时序特征 $X_{feat}$ 和相关性掩码 $\mathcal{M}_{{cor}}$ 后，本章使用掩码注意力解码器融合时序特征。解码器以 $X_{feat}$ 作为输入序列，以 $\mathcal{M}_{{cor}}$ 作为注意力掩码，得到融合特征 $X_{fused}$。随后通过线性投影将其对齐到未来区间：
 \begin{equation}
@@ -158,14 +158,14 @@ e_{v}=\mathrm{concat}\left[\sin\!\left(\frac{2\pi v}{P}\right), \cos\!\left(\fra
 \end{equation}
 其中 ${W}_p$ 将特征维度映射为预测长度 $H$。
 
-\noindent\textbf{时间戳约束融合\ \ } 在获得前视层时间戳特征 $\bar{\mathcal{X}}_f=\{\bar{X}_f^{i}\mid i=0,\ldots,M\}$ 和回顾层时间戳特征 $\hat{\mathcal{X}}_r=\{\hat{X}_r^{i}\mid i=0,\ldots,M\}$ 后，本章对归一化历史数据 $X_{norm}$ 进行下采样，得到与各尺度对应的多尺度历史序列。对每个尺度 $i$，将前视层时间戳特征 $\bar{X}_f^{i}$ 嵌入到归一化历史序列 $X_{norm}^{i}$ 中，并使用轻量 MLP 融合前视时间戳特征与时间序列数据。该过程不仅将未来上下文注入历史序列，还在数据上引入时间戳感知约束。约束以权重形式保留，用于表示时间序列数据与时间戳特征之间的相对重要程度，从而动态调整二者对预测的贡献。进一步地，将历史区间得到的约束传播到未来区间，通过对数据项预测 $\hat{X}_{data}$ 和回顾层特征 $\hat{X}_r^{i}$ 进行加权融合实现：
+\noindent\textbf{时间戳约束融合\ \ } 在获得前视时间戳层特征 $\bar{\mathcal{X}}_f=\{\bar{X}_f^{i}\mid i=0,\ldots,M\}$ 和回顾时间戳层特征 $\hat{\mathcal{X}}_r=\{\hat{X}_r^{i}\mid i=0,\ldots,M\}$ 后，本章对归一化历史数据 $X_{norm}$ 进行下采样，得到与各尺度对应的多尺度历史序列。对每个尺度 $i$，将前视时间戳层特征 $\bar{X}_f^{i}$ 嵌入到归一化历史序列 $X_{norm}^{i}$ 中，并使用轻量 MLP 融合前视时间戳特征与时间序列数据。该过程不仅将未来上下文注入历史序列，还在数据上引入时间戳感知约束。约束以权重形式保留，用于表示时间序列数据与时间戳特征之间的相对重要程度，从而动态调整二者对预测的贡献。进一步地，将历史区间得到的约束传播到未来区间，通过对数据项预测 $\hat{X}_{data}$ 和回顾时间戳层特征 $\hat{X}_r^{i}$ 进行加权融合实现：
 \begin{equation}
 {w}^{i}=\mathrm{MLP}\!\left(\bar{X}_f^{i}\oplus{X}_{norm}^{i}\right),
 \end{equation}
 \begin{equation}
 \hat{Y}^{i}={w}^{i}\odot\left(\hat{X}_{data}\oplus\hat{X}_r^{i}\right),
 \end{equation}
-其中 $\bar{X}_f^{i}$ 为前视层特征，$\hat{X}_r^{i}$ 为回顾层特征，${w}^{i}\in\mathbb{R}^{N\times 2}$ 为约束权重，$\hat{Y}^{i}\in\mathbb{R}^{H\times N}$ 编码时间序列与时间戳之间的加权关系，$\oplus$ 表示拼接，$\odot$ 表示逐元素乘法。将各尺度上的 $\hat{Y}^{i}$ 收集为多尺度时间戳特征，记作 $\hat{X}_{stamp}=\hat{Y}_{ms}=\left\{\hat{Y}^{i}\mid i=0,\ldots,M\right\}$，其中每个 $\hat{Y}^{i}$ 表示第 $i$ 个尺度上时间序列数据与时间戳特征加权融合后的预测表示。
+其中 $\bar{X}_f^{i}$ 为前视时间戳层特征，$\hat{X}_r^{i}$ 为回顾时间戳层特征，${w}^{i}\in\mathbb{R}^{N\times 2}$ 为约束权重，$\hat{Y}^{i}\in\mathbb{R}^{H\times N}$ 编码时间序列与时间戳之间的加权关系，$\oplus$ 表示拼接，$\odot$ 表示逐元素乘法。将各尺度上的 $\hat{Y}^{i}$ 收集为多尺度时间戳特征，记作 $\hat{X}_{stamp}=\hat{Y}_{ms}=\left\{\hat{Y}^{i}\mid i=0,\ldots,M\right\}$，其中每个 $\hat{Y}^{i}$ 表示第 $i$ 个尺度上时间序列数据与时间戳特征加权融合后的预测表示。
 
 \noindent\textbf{预测输出与辅助损失\ \ } 在所有尺度上重复上述过程后，得到数据项预测 $\hat{X}_{data}$ 和多尺度时间戳特征 $\hat{X}_{stamp}$。对数据项进行逆实例归一化，得到最终预测：
 \begin{equation}
@@ -184,11 +184,16 @@ Y_\mathrm{pred}=\mathrm{DeNorm}\!\left(\hat{X}_{data}\right).
 \begin{equation}
 V_{cons}=\mathrm{Mapper}\!\left(\hat{Y}_{cons}\right).
 \end{equation}
-该隐向量刻画了时间戳编码与时间序列数据编码之间的特征距离。通过最小化这一特征距离，可以增强时间戳与时间序列之间的隐式相关性。时间戳约束损失定义为：
+
+该隐向量可视为时间戳分支与数据分支在隐空间中的一致性度量：当 $\hat{Y}_{cons}$ 所编码的时间戳—数据融合表示能够被 Mapper 以较小的幅度解释时，说明时间戳分支给出的修正与数据分支基本一致；反之则说明两者存在较大分歧。相应地，最小化 $\left|V_{cons}\right|$ 施加一种对齐正则，鼓励时间戳信息仅以必要的幅度修正数据表示，避免学习到与时间结构无关的虚假波动。从非平稳建模的角度看，时间戳（星期、小时、季节等）是相对稳定的先验锚点，不受序列分布漂移和观测噪声的直接干扰；通过约束数据表示向时间戳锚点靠拢，模型能够在训练与测试分布不一致时依然保留稳定的时间结构信息，从而提升泛化能力。时间戳约束损失定义为：
 \begin{equation}
 \mathcal{L}_{\mathrm{constraint}}=\epsilon_c\,\mathrm{mean}\!\left(\left|V_{cons}\right|\right),
 \end{equation}
-其中 $\epsilon_c$ 为人工调节的约束强度系数。该损失鼓励模型将时间戳特征和先验上下文纳入预测过程，从而在训练中施加时间戳感知约束。为平衡专家负载，另加入与第2章所述负载均衡损失一致的重要性损失 $\mathcal{L}_{\mathrm{importance}}$~\cite{moe}，即 $\mathcal{L}_{\mathrm{importance}}=\mathcal{L}_{\mathrm{load}}$。最终总损失函数为：
+其中 $\epsilon_c$ 为约束强度系数。该损失以较弱的形式施加时间戳感知约束，与主损失共同优化，避免模型过度依赖单一分支。
+
+为平衡专家负载，另加入与第2章所述负载均衡损失一致的重要性损失 $\mathcal{L}_{\mathrm{importance}}$~\cite{moe}，即 $\mathcal{L}_{\mathrm{importance}}=\mathcal{L}_{\mathrm{load}}$。
+
+最终总损失函数为：
 \begin{equation}
 \mathcal{L}=\mathcal{L}_{\mathrm{main}}+\mathcal{L}_{\mathrm{constraint}}+\mathcal{L}_{\mathrm{importance}}.
 \end{equation}
@@ -357,7 +362,7 @@ V_{cons}=\mathrm{Mapper}\!\left(\hat{Y}_{cons}\right).
 
 \subsection{消融实验}
 
-为验证各模块的作用，本章分别进行以下消融实验：{w/o TDCAM} 表示移除时间戳双向交叉注意力模块；{w/o MSMoE} 表示移除多尺度特征提取混合专家模块；{Rand Matrix} 表示将通道相关性矩阵替换为随机矩阵；{w/o Matrix} 表示移除相关性掩码并使用全注意力。
+为验证各模块的作用，本章分别进行以下消融实验：{w/o TDCAM} 表示移除整个时间戳双向交叉注意力模块，即同时去掉前视时间戳层、回顾时间戳层、多层感知机和映射器；{w/o MSMoE} 表示移除多尺度特征提取混合专家模块；{Rand Matrix} 表示将通道相关性矩阵替换为随机矩阵；{w/o Matrix} 表示移除相关性掩码并使用全注意力。
 消融结果如表~\ref{tab:ch3-ablation} 所示，表中数据为本章方法消融后在所有预测长度结果上的平均值。从结果中可以得到三点观察：
 
 \begin{table}[t!]

@@ -1,4 +1,4 @@
-\chapter{多尺度空间建模与混合专家系统的时空交通预测}
+\chapter{多尺度空间建模与静动态混合专家系统的时空交通预测}
 
 \providecommand{\bestres}[1]{\textcolor{red}{\textbf{#1}}}
 \providecommand{\secondres}[1]{\textcolor{blue}{\underline{#1}}}
@@ -25,6 +25,28 @@
 
 其次，交通数据中的静态结构和动态时空模式往往同时存在。现有框架通常使用一组共享网络参数对所有时间模式进行统一建模，未显式区分高峰、非高峰等不同时间状态。交通流在一天内通常呈现明显的高峰和非高峰模式，早晚高峰流量较高、夜间流量较低，从而产生时间非平稳性。同时，即使在相同时段内，由道路连接决定的静态局部依赖和跨区域非局部动态依赖也共同决定交通演化。混合专家方法可以将不同时间模式的数据路由到不同专家，从而更灵活地挖掘异质时空依赖。TESTAM 虽然采用全激活混合专家结构分别提取时间、静态图和动态图特征，但其路由发生在所有专家完成计算之后，未实现真正稀疏激活；其硬专家选择策略也限制了静态和动态特征的联合建模。因此，需要一种能够同时建模静态空间结构和动态时间变化，并保持高效稀疏激活的方法。
 
+为了进一步量化显式空间建模的必要性，本章将第3章面向一般多元时序的预测方法直接迁移到本章的交通预测数据与设置上，保持输入窗口、归一化方式和评价指标一致，但仅使用历史观测与时间戳、不使用邻接矩阵。如表~\ref{tab:ch4-cross-method} 所示，该迁移方法在 6 个交通数据集第 3、6、12 步的绝对误差平均值均明显落后于 DGCRN~\cite{dgcrn}、STID~\cite{stid} 等图感知基线，相对差距约为 13\% 至 46\%。这一差距主要源于交通数据中强空间依赖的缺失：仅靠时间多尺度与通道相关建模难以刻画由路网拓扑决定的局部拥堵传播和区域级流量转移。因此，有必要在图结构上显式构造多尺度空间表示，并分别建模静态拓扑与动态时空交互，这正是本章空间多尺度混合专家与静动态双混合专家的设计出发点。
+
+\begin{table}[ht!]
+    \centering
+    \caption{第3章方法在交通数据上的预测结果表}
+    \label{tab:ch4-cross-method}
+    % \resizebox{0.85\linewidth}{!}{
+    \begin{tabular}{c|ccc}
+    \toprule
+    \textbf{数据集} & \textbf{第3章方法} & \textbf{DGCRN} & \textbf{STID} \\
+    \midrule
+    METR-LA & 4.397 & 3.020 & 3.132 \\
+    PEMS-BAY & 1.956 & 1.580 & 1.560 \\
+    PEMS03 & 17.41 & 14.70 & 15.39 \\
+    PEMS04 & 23.66 & 19.23 & 18.48 \\
+    PEMS07 & 25.76 & 21.17 & 19.61 \\
+    PEMS08 & 18.28 & 14.90 & 14.20 \\
+    \bottomrule
+    \end{tabular}
+    % }
+\end{table}
+
 针对上述问题，本章构建一个融合自适应空间多尺度建模与静动态双混合专家的交通预测框架。该框架通过图池化以数据驱动方式构造多个空间尺度，利用尺度专家和尺度自适应融合提取尺度特异性特征；同时使用稀疏激活的静态图专家和动态图专家分别建模显式拓扑结构与隐式时空依赖，从而在保留路网结构先验的基础上，补充由注意力机制发现的动态跨节点交互。
 
 
@@ -34,7 +56,7 @@
 \subsection{问题定义与总体框架}
 \label{sec:ch4_overall}
 
-沿用第2章记号，将交通路网表示为图 $\mathcal{G}=(\mathcal{V},\mathcal{E},\mathcal{A})$，其中 $\mathcal{V}$ 为节点集合，$N=|\mathcal{V}|$ 为传感器数，$\mathcal{A}\in\mathbb{R}^{N\times N}$ 为邻接矩阵。设历史观测为 $X\in\mathbb{R}^{N\times T}$，其中 $T$ 为历史长度；预测目标为未来 $H$ 个时刻的节点取值 $Y_\mathrm{pred}\in\mathbb{R}^{N\times H}$。模型的目标是学习映射：
+沿用第2章记号，将交通路网表示为图 $\mathcal{G}=(\mathcal{V},\mathcal{E},\mathcal{A})$，其中 $\mathcal{V}$ 为节点集合，$N=|\mathcal{V}|$ 为传感器数，$\mathcal{A}\in\mathbb{R}^{N\times N}$ 为邻接矩阵。设历史观测为 $X\in\mathbb{R}^{T\times N}$，其中 $T$ 为历史长度；预测目标为未来 $H$ 个时刻的节点取值 $Y_\mathrm{pred}\in\mathbb{R}^{H\times N}$。模型的目标是学习映射：
 \begin{equation}
 f_{\theta}:\left(X,\mathcal{G}\right)\mapsto Y_\mathrm{pred}.
 \end{equation}
@@ -51,16 +73,16 @@ f_{\theta}:\left(X,\mathcal{G}\right)\mapsto Y_\mathrm{pred}.
 \subsection{编码器}
 \label{sec:ch4_encoder}
 
-为了增强交通数据的表达能力，编码器首先将历史数据编码为原始图节点嵌入。除历史观测 $X\in\mathbb{R}^{N\times T}$ 外，本章还利用日内时间索引和星期索引作为时刻信息。对第 $t$ 个时间步，记日内时间索引和星期索引分别为 $x_{tid,t}$ 和 $x_{diw,t}$，并通过两个可学习嵌入表将其映射为连续向量：
+为了增强交通数据的表达能力，编码器首先将历史数据编码为原始图节点嵌入。除历史观测 $X\in\mathbb{R}^{T\times N}$ 外，本章还利用日内时间索引和星期索引作为时刻信息。对第 $t$ 个时间步，记日内时间索引和星期索引分别为 $x_{tid,t}$ 和 $x_{diw,t}$，并通过两个可学习嵌入表将其映射为连续向量：
 \begin{equation}
 e_{tid,t}=\mathrm{Embed}_{tid}\!\left(x_{tid,t}\right),
 \end{equation}
 \begin{equation}
 e_{diw,t}=\mathrm{Embed}_{diw}\!\left(x_{diw,t}\right),
 \end{equation}
-其中 $e_{tid,t},e_{diw,t}\in\mathbb{R}^{d}$，两个嵌入表的类别数在实现中分别取 $288$ 和 $7$。将第 $n$ 个节点在时刻 $t$ 的观测 $x_{n,t}$ 与两个时刻嵌入拼接，并通过线性层映射到隐空间：
+其中 $e_{tid,t},e_{diw,t}\in\mathbb{R}^{d}$，两个嵌入表的类别数在实现中分别取 $288$ 和 $7$。将第 $t$ 个时间步第 $n$ 个节点的观测 $x_{t,n}$ 与两个时刻嵌入拼接，并通过线性层映射到隐空间：
 \begin{equation}
-x_{enc}^{n,t}=\mathrm{Linear}\!\left(\left[x_{n,t};e_{tid,t};e_{diw,t}\right]\right)\in\mathbb{R}^{d},
+x_{enc}^{t,n}=\mathrm{Linear}\!\left(\left[x_{t,n};e_{tid,t};e_{diw,t}\right]\right)\in\mathbb{R}^{d},
 \end{equation}
 随后沿时间维聚合，时刻嵌入按节点广播，得到编码后的节点嵌入 $X_{enc}\in\mathbb{R}^{N\times d}$，其中 $T$ 为历史时间步数，$N$ 为传感器数，$d$ 为隐层维度。记最后一个时间步的时刻嵌入为 $E_{tid},E_{diw}\in\mathbb{R}^{N\times d}$，$E_{tid},E_{diw}$ 在后续融合模块中作为时刻嵌入再次使用。
 
@@ -69,7 +91,7 @@ x_{enc}^{n,t}=\mathrm{Linear}\!\left(\left[x_{n,t};e_{tid,t};e_{diw,t}\right]\ri
 
 为了捕捉交通数据的空间异质性并支持尺度自适应建模，本章提出空间多尺度混合专家模块。该模块由三部分组成：图池化模块反复对原始交通图进行下采样，构造多个空间尺度上的子图；每个尺度对应一个尺度专家，用于提取该尺度下的空间特征；尺度自适应融合模块将这些特征在原始节点空间中合并。其中，融合模块首先通过散布对齐将各尺度特征映射回原始节点，再通过输入自适应尺度门控根据当前输入对各尺度重新加权。整体上，该模块以数据驱动方式发现多尺度空间模式，并在不同尺度之间进行动态融合。
 
-\noindent\textbf{子图构造\ \ } 编码完成后，得到原始图节点嵌入 $X_{enc}^0\in\mathbb{R}^{N\times d}$ 和原始图 $\mathcal{G}_0$。为构造 $S$ 个空间尺度上的子图，使用包含 $S$ 个池化层的图池化模块。对第 $i$ 个池化层，轻量图卷积为原始图 $\mathcal{G}_0$ 中的每个节点生成得分~\cite{sagpool}，并选择得分最高的 $\lfloor N/F^{i}\rfloor$ 个节点构造子图 $\mathcal{G}_i$，其中 $F$ 为尺度缩放因子，$N_i=\lfloor N/F^{i}\rfloor$。为保留结构信息，$\mathcal{G}_i$ 直接从原始图构造，而不是从中间池化图构造：
+\noindent\textbf{子图构造\ \ } 编码完成后，得到原始图节点嵌入 $X_{enc}^0\in\mathbb{R}^{N\times d}$ 和原始图 $\mathcal{G}_0$。为构造 $S$ 个空间尺度上的子图，使用包含 $S$ 个池化层的图池化模块。对第 $i$ 个池化层，轻量图卷积为原始图 $\mathcal{G}_0$ 中的每个节点生成得分~\cite{sagpool}，并选择得分最高的 $\lfloor N/F^{i}\rfloor$ 个节点构造子图 $\mathcal{G}_i$，其中 $F$ 为尺度缩放因子，$N_i=\lfloor N/F^{i}\rfloor$。不同于逐级粗化的层次化池化方式，$\mathcal{G}_i$ 始终直接从原始图构造，使各尺度共享同一批物理节点索引，同时避免中间池化图带来的误差累积：
 \begin{equation}
 scores_i=\mathrm{GCN}\!\left(X_{enc}^0,\mathcal{A}\right),
 \end{equation}
@@ -128,7 +150,7 @@ X_{enc}^i=\left(\mathcal{A}_{norm}X_{enc}^0\right)_{\mathrm{idx}_i},
 其中 $E_{sk}^i\in\mathbb{R}^{N_i\times d_{\mathrm{sk}}}$ 为输入无关的结构特征，$Z_i^{L-1}$ 为图卷积最后一层前的隐状态，$Z_i^L$ 为图卷积输出。将 $E_{sk}^i$ 与 $Z_i^L$ 拼接，得到尺度特征 $X_s^i\in\mathbb{R}^{N_i\times d_m}$，其中 $d_m=d_o+d_{\mathrm{sk}}$。所有尺度专家完成后，得到多尺度空间特征集合 $\mathcal{X}_s=\{X_s^i\mid i=0,\ldots,S\}$。
 
 \noindent\textbf{尺度自适应融合\ \ }
-不同尺度图包含不同数量的节点，因此尺度特征不能直接相加。与沿节点维度重新扩展池化表示不同，尺度自适应融合模块利用池化索引 $\mathrm{idx}_i$ 所编码的物理对应关系，在原始节点空间中融合多尺度特征。该模块首先通过无参数的散布对齐将所有尺度特征映射回原始节点集合，再通过输入自适应尺度门控确定各尺度对当前输入的贡献。
+不同尺度图包含不同数量的节点，因此尺度特征不能直接相加。与沿节点维度重新扩展池化表示、并引入插值或可学习上采样参数的做法不同，尺度自适应融合模块利用池化索引 $\mathrm{idx}_i$ 所编码的物理对应关系，在原始节点空间中融合多尺度特征。该模块首先通过无参数的散布对齐将所有尺度特征映射回原始节点集合，不引入额外可学习参数或近似误差，再通过输入自适应尺度门控确定各尺度对当前输入的贡献。
 
 \textbf{散布对齐。} 对第 $i$ 个尺度特征 $X_s^i\in\mathbb{R}^{N_i\times d_m}$，根据 $\mathrm{idx}_i$ 将其散布回原始 $N$ 个节点：
 \begin{equation}
@@ -137,7 +159,7 @@ X_{enc}^i=\left(\mathcal{A}_{norm}X_{enc}^0\right)_{\mathrm{idx}_i},
 \end{equation}
 最细尺度保持不变，即 $\tilde{X}_s^0=X_s^0$。由于 $\mathrm{idx}_i$ 包含互不相同的索引，每个池化节点被恢复到其在交通网络中的原始位置，其余 $N-N_i$ 个节点置为零向量。
 
-\textbf{输入自适应尺度门控。} 为实现自适应多尺度空间融合，使用依赖输入的门控机制控制不同尺度特征的组合。首先对所有节点取平均，得到当前样本的上下文向量：
+\textbf{输入自适应尺度门控。} 为实现自适应多尺度空间融合，使用依赖输入的门控机制控制不同尺度特征的组合，而非对所有样本采用固定或先验的尺度权重。首先对所有节点取平均，得到当前样本的上下文向量：
 \begin{equation}
 c=\frac{1}{N}\sum_{n=1}^{N}X_{enc}^0[n]\in\mathbb{R}^{d},
 \end{equation}
@@ -263,7 +285,7 @@ Y_\mathrm{pred}=\mathrm{FC}_{\mathrm{predict}}\!\left(H_M\right).
 \end{equation}
 主损失采用平均绝对误差：
 \begin{equation}
-\mathcal{L}_{\mathrm{main}}=\frac{1}{NH}\sum_{n=1}^{N}\sum_{t=1}^{H}\left|Y_\mathrm{pred}[n,t]-Y[n,t]\right|.
+\mathcal{L}_{\mathrm{main}}=\frac{1}{NH}\sum_{t=1}^{H}\sum_{n=1}^{N}\left|Y_\mathrm{pred}[t,n]-Y[t,n]\right|.
 \end{equation}
 为平衡专家负载，另加入辅助损失 $\mathcal{L}_{\mathrm{moe}}$~\cite{moe}，最终目标为
 \begin{equation}
@@ -817,7 +839,7 @@ Y_\mathrm{pred}=\mathrm{FC}_{\mathrm{predict}}\!\left(H_M\right).
     % \vspace{-1.em}
 \end{table}
 
-\noindent\textbf{资源开销\ \ } 本节在 6 个数据集上评估本章方法与基线的资源占用。所有实验使用历史长度和预测长度均为 $12$；为保证公平比较，训练批量大小设为 $16$，推理批量大小设为 $64$。训练和推理的详细资源开销见表~\ref{tab:resource-consume}，其中 Mem.(GB)、T.S. 和 I.S. 分别表示 GPU 显存、训练速度和推理速度；OOM 表示在 24 GB GPU 上显存不足。结果表明，尽管本章方法比大多数基线包含更多可学习参数，但在 6 个数据集中的 5 个上 GPU 显存占用最低；即使在参数量最大的 PEMS08 上，其显存占用也远低于较重基线。这种效率来自稀疏激活的混合专家框架，使模型容量增加时不会带来等比例的显存开销。
+\noindent\textbf{资源开销\ \ } 本节在 6 个数据集上评估本章方法与基线的资源占用。所有实验使用历史长度和预测长度均为 $12$；为保证公平比较，训练批量大小设为 $16$，推理批量大小设为 $64$。训练和推理的详细资源开销见表~\ref{tab:resource-consume}，其中 Mem.(GB)、T.S. 和 I.S. 分别表示 GPU 显存、训练速度和推理速度；OOM 表示在 24 GB GPU 上显存不足。结果表明，尽管本章方法比大多数基线包含更多可学习参数，但在 6 个数据集中的 5 个上 GPU 显存占用最低；即使在参数量最大的 PEMS08 上，其显存占用也远低于较重基线。出现这一现象的原因主要有两方面。一方面，显存占用主要由前向与反向传播中的中间激活张量决定，参数量本身对显存的贡献相对较小，因此参数更多并不等价于显存更高。另一方面，本章方法采用稀疏激活，每个样本仅激活 $k$ 个专家，未激活专家的中间张量不驻留显存；同时，空间多尺度模块与静态图专家以图卷积为主，计算量随边数线性增长，避免了稠密时空注意力带来的大尺寸中间张量，图池化也进一步缩小了粗尺度上的图规模。
 
 \subsection{可视化分析}
 

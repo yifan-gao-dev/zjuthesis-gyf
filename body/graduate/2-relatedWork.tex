@@ -13,42 +13,39 @@ x_t = \left[x_{t}^{1}, x_{t}^{2}, \ldots, x_{t}^{N}\right] \in \mathbb{R}^{N},
 \begin{equation}
 X_{1:T} = \left[x_{1}^{\top}, x_{2}^{\top}, \ldots, x_{T}^{\top}\right]^{\top} \in \mathbb{R}^{T \times N},
 \end{equation}
-以及对应的历史时间戳矩阵 $\mathcal{T}_{1:T} \in \mathbb{R}^{T \times d_{\tau}}$ 和未来时间戳矩阵 $\mathcal{T}_{T+1:T+H} \in \mathbb{R}^{H \times d_{\tau}}$，其中 $H$ 为预测步长，$d_{\tau}$ 为时间戳特征的维度。记未来真实观测为 $X_{T+1:T+H} \in \mathbb{R}^{H \times N}$，预测模型需要学习映射：
+以及对应的历史时间戳矩阵 $\mathcal{T}_{1:T} \in \mathbb{R}^{T \times d_{\tau}}$ 和未来时间戳矩阵 $\mathcal{T}_{T+1:T+H} \in \mathbb{R}^{H \times d_{\tau}}$，其中 $H$ 为预测步长，$d_{\tau}$ 为时间戳特征的维度。记未来真实观测为 $Y_{T+1:T+H} \in \mathbb{R}^{H \times N}$，预测模型需要学习映射：
 \begin{equation}
-f_{\theta}: \left(X_{1:T}, \mathcal{T}_{1:T}, \mathcal{T}_{T+1:T+H}\right) \mapsto \hat{X}_{T+1:T+H} \in \mathbb{R}^{H \times N}.
+f_{\theta}: \left(X_{1:T}, \mathcal{T}_{1:T}, \mathcal{T}_{T+1:T+H}\right) \mapsto Y_{\mathrm{pred}} \in \mathbb{R}^{H \times N}.
 \end{equation}
-当仅需预测部分变量或部分特征时，可以令输出维度作相应缩减，而不改变问题的一般形式。实际训练时通常采用滑动窗口构造样本：从完整序列中连续截取长度为 $T+H$ 的片段，将前 $T$ 个时间步作为模型输入，后 $H$ 个时间步作为监督目标。为了消除不同变量之间的量纲和尺度差异，输入通常先按变量进行标准化。设第 $n$ 个变量历史序列的均值和标准差分别为 $\mu^{n}$ 和 $\sigma^{n}$，则标准化与逆标准化可写为
+当仅需预测部分变量或部分特征时，可以令输出维度作相应缩减，而不改变问题的一般形式。实际训练时通常采用滑动窗口构造样本：从完整序列中连续截取长度为 $T+H$ 的片段，将前 $T$ 个时间步作为模型输入，后 $H$ 个时间步作为监督目标。为了消除不同变量之间的量纲和尺度差异，输入通常先按变量进行标准化。设第 $n$ 个变量历史序列的均值和标准差分别为 $\mu^{n}$ 和 $\sigma^{n}$，则标准化可写为
 \begin{equation}
     \tilde{x}_{t}^{n} = \frac{x_{t}^{n} - \mu^{n}}{\sigma^{n} + \epsilon},
 \end{equation}
+其中 $\epsilon$ 为避免除零的小常数。预测时对模型在标准化空间中的输出 $\tilde{Y}_{\mathrm{pred}}$ 执行逆标准化，得到最终预测 $Y_{\mathrm{pred}}$：
 \begin{equation}
-    x_{t}^{n} = \left(\sigma^{n} + \epsilon\right) \hat{x}_{t}^{n} + \mu^{n},
+    Y_{\mathrm{pred}}[t,n] = \left(\sigma^{n} + \epsilon\right) \tilde{Y}_{\mathrm{pred}}[t,n] + \mu^{n}.
 \end{equation}
-其中 $\epsilon$ 为避免除零的小常数。对于单步或多步回归预测，常用的平均绝对误差和均方误差分别为
+对于单步或多步回归预测，常用的平均绝对误差和均方误差分别为
 \begin{equation}
     \mathcal{L}_{\mathrm{MAE}} = \frac{1}{NH} \sum_{n=1}^{N} \sum_{h=1}^{H}
-    \left| \hat{x}_{T+h}^{n} - x_{T+h}^{n} \right|,
+    \left| Y_{\mathrm{pred}}[h,n] - Y_{T+h}^{n} \right|,
 \end{equation}
 \begin{equation}
     \mathcal{L}_{\mathrm{MSE}} = \frac{1}{NH} \sum_{n=1}^{N} \sum_{h=1}^{H}
-    \left( \hat{x}_{T+h}^{n} - x_{T+h}^{n} \right)^{2}.
+    \left( Y_{\mathrm{pred}}[h,n] - Y_{T+h}^{n} \right)^{2}.
 \end{equation}
 一般多元时间序列预测的核心难点在于：不同变量的观测分布存在差异，序列统计特性随时间发生漂移，且同一序列中往往同时包含趋势、周期和局部波动等多尺度模式。
 
-在基于图的时空交通预测中，交通路网被建模为图 $\mathcal{G}=(\mathcal{V}, \mathcal{E}, A)$，其中 $\mathcal{V}$ 为节点集合且 $\left|\mathcal{V}\right| = N$，$\mathcal{E}$ 为边集合，$A \in \mathbb{R}^{N \times N}$ 为描述节点之间空间连接强度的邻接矩阵。第 $t$ 个时间步的交通观测记为 $X_{t} \in \mathbb{R}^{N}$。给定历史窗口
+在基于图的时空交通预测中，交通路网被建模为图 $\mathcal{G}=(\mathcal{V}, \mathcal{E}, \mathcal{A})$，其中 $\mathcal{V}$ 为节点集合且 $\left|\mathcal{V}\right| = N$，$\mathcal{E}$ 为边集合，$\mathcal{A} \in \mathbb{R}^{N \times N}$ 为描述节点之间空间连接强度的邻接矩阵。给定历史观测窗口 $X_{t-T+1:t} \in \mathbb{R}^{T \times N}$ 以及未来真实观测 $Y_{t+1:t+H} \in \mathbb{R}^{H \times N}$，预测模型需要根据历史观测和路网图 $\mathcal{G}$ 学习映射
 \begin{equation}
-\mathcal{X}_{t-T+1:t} = \left[X_{t-T+1}, X_{t-T+2}, \ldots, X_{t}\right],
-\end{equation}
-以及未来真实观测 $\mathcal{Y}_{t+1:t+H}$，预测模型需要根据历史观测和路网图 $\mathcal{G}$ 学习映射
-\begin{equation}
-f_{\theta}: \left(\mathcal{X}_{t-T+1:t}, \mathcal{G}\right) \mapsto \hat{Y}_{t+1:t+H} \in \mathbb{R}^{N \times H}.
+f_{\theta}: \left(X_{t-T+1:t}, \mathcal{G}\right) \mapsto Y_{\mathrm{pred}} \in \mathbb{R}^{H \times N}.
 \end{equation}
 交通预测的监督目标同样可以定义为逐节点的 MAE 或 MSE：
 \begin{equation}
 \mathcal{L}_{\mathrm{traffic}} = \frac{1}{NH} \sum_{n=1}^{N} \sum_{h=1}^{H}
-\left( \hat{Y}_{t+h}^{n} - Y_{t+h}^{n} \right)^{2}.
+\left( Y_{\mathrm{pred}}[h,n] - Y_{t+h}^{n} \right)^{2}.
 \end{equation}
-为区分不同来源的空间依赖，本文用 $A^{\mathrm{s}}$ 表示由路网拓扑预先给定或可学习的静态邻接矩阵，用 $A^{\mathrm{d}}_{t}$ 表示随时间变化的动态邻接矩阵。交通时空预测的难点在于：节点之间存在由道路连接决定的静态结构，也存在由交通状态演化产生的动态交互；同时，交通数据在不同空间尺度上可能呈现不同的分布和依赖模式。
+为区分不同来源的空间依赖，本文用 $\mathcal{A}^{\mathrm{s}}$ 表示由路网拓扑预先给定或可学习的静态邻接矩阵，用 $\mathcal{A}^{\mathrm{d}}_{t}$ 表示随时间变化的动态邻接矩阵。交通时空预测的难点在于：节点之间存在由道路连接决定的静态结构，也存在由交通状态演化产生的动态交互；同时，交通数据在不同空间尺度上可能呈现不同的分布和依赖模式。
 
 上述两类问题共享若干基础概念。设 $\mathcal{P}_s(\cdot)$ 为第 $s$ 个尺度上的时间或空间变换，$X^{(s)}$ 为对应的尺度表示。对时间序列，$s$ 通常对应不同的下采样粒度或周期长度；对空间图，$s$ 通常对应不同的节点分组粒度或图粗化层级。本文后续章节所提出的模型均围绕如何在多尺度表示上自适应地提取特征，以及如何利用混合专家机制处理不同变量、节点或时间状态之间的分布差异展开。
 
@@ -261,15 +258,15 @@ x_t = \frac{1}{T} \sum_{k=0}^{T-1} \mathcal{F}(x)_k \, e^{\mathrm{i}\, 2\pi k t 
 
 交通传感器或路段之间具有天然的图结构，图神经网络能够在保留空间拓扑信息的前提下聚合邻居节点特征。对无向图，归一化拉普拉斯矩阵定义为
 \begin{equation}
-L = I_N - D^{-\frac{1}{2}} A D^{-\frac{1}{2}},
+L = I_N - D^{-\frac{1}{2}} \mathcal{A} D^{-\frac{1}{2}},
 \end{equation}
 其中 $D$ 为度矩阵，$I_N$ 为 $N$ 阶单位矩阵。谱域图卷积通常利用切比雪夫多项式近似卷积核。令 $\tilde{L} = 2L/\lambda_{\max} - I_N$，其中 $\lambda_{\max}$ 为拉普拉斯矩阵的最大特征值，则切比雪夫图卷积为
 \begin{equation}
 Z = \sum_{k=0}^{K-1} \theta_k T_k\!\left(\tilde{L}\right) X,
 \end{equation}
-其中 $\theta_k$ 为可学习系数，$T_k(\cdot)$ 为第 $k$ 阶切比雪夫多项式，递归关系为 $T_0(\tilde{L})=I_N$，$T_1(\tilde{L})=\tilde{L}$，$T_k(\tilde{L})=2\tilde{L}T_{k-1}(\tilde{L})-T_{k-2}(\tilde{L})$。图卷积网络通常进一步利用一阶近似并加入自环，得到广泛使用的消息聚合形式。令 $\tilde{A} = A + I_N$，$\tilde{D}_{ii} = \sum_{j} \tilde{A}_{ij}$，单层图卷积可写为
+其中 $\theta_k$ 为可学习系数，$T_k(\cdot)$ 为第 $k$ 阶切比雪夫多项式，递归关系为 $T_0(\tilde{L})=I_N$，$T_1(\tilde{L})=\tilde{L}$，$T_k(\tilde{L})=2\tilde{L}T_{k-1}(\tilde{L})-T_{k-2}(\tilde{L})$。图卷积网络通常进一步利用一阶近似并加入自环，得到广泛使用的消息聚合形式。令 $\tilde{\mathcal{A}} = \mathcal{A} + I_N$，$\tilde{D}_{ii} = \sum_{j} \tilde{\mathcal{A}}_{ij}$，单层图卷积可写为
 \begin{equation}
-Z = \sigma\!\left(\tilde{D}^{-\frac{1}{2}} \tilde{A} \tilde{D}^{-\frac{1}{2}} X W\right),
+Z = \sigma\!\left(\tilde{D}^{-\frac{1}{2}} \tilde{\mathcal{A}} \tilde{D}^{-\frac{1}{2}} X W\right),
 \end{equation}
 其中 $X$ 为节点特征矩阵，$W$ 为可学习权重，$\sigma(\cdot)$ 为激活函数。该形式可以理解为先对邻域特征进行归一化加权平均，再通过线性变换和非线性激活得到新的节点表示。
 
@@ -285,12 +282,12 @@ H = \Gamma_{\star \tau}\!\left(\mathrm{ReLU}\!\left(g_{\theta} \star_{\mathcal{G
 其中 $g_{\theta} \star_{\mathcal{G}} \cdot$ 表示图卷积，$\Gamma_{\star \tau}(\cdot)$ 表示时间维卷积。DCRNN~\cite{dcrnn} 将交通信息传播视为图上的扩散过程，通过扩散卷积同时考虑前向和后向传播：
 \begin{equation}
 Z
-=\sum_{k=0}^{K-1} \left(D_{O}^{-1} A\right)^{k} X W_{k,O}
-+\sum_{k=0}^{K-1} \left(D_{I}^{-1} A^{\top}\right)^{k} X W_{k,I},
+=\sum_{k=0}^{K-1} \left(D_{O}^{-1} \mathcal{A}\right)^{k} X W_{k,O}
++\sum_{k=0}^{K-1} \left(D_{I}^{-1} \mathcal{A}^{\top}\right)^{k} X W_{k,I},
 \end{equation}
 其中 $D_{O}$ 和 $D_{I}$ 分别为出度矩阵和入度矩阵。DCRNN 在编码器—解码器结构中采用 GRU 对时间依赖建模，并通过序列到序列训练逐步输出未来多步预测。Graph WaveNet~\cite{gwnet} 进一步提出自适应邻接矩阵，利用节点嵌入学习隐式空间关系：
 \begin{equation}
-A_{\mathrm{adp}} = \mathrm{Softmax}\!\left(\mathrm{ReLU}\!\left(U_1 U_2^{\top}\right)\right),
+\mathcal{A}_{\mathrm{adp}} = \mathrm{Softmax}\!\left(\mathrm{ReLU}\!\left(U_1 U_2^{\top}\right)\right),
 \end{equation}
 其中 $U_1$ 和 $U_2$ 为可学习节点嵌入。Graph WaveNet 的时间卷积采用门控机制：
 \begin{equation}
@@ -311,7 +308,7 @@ S = V_s \sigma\!\left(\left(X W_{1}\right) W_{2} \left(W_{3} X\right)^{\top} + b
 X^{(s)} = S^{(s)\top} X^{(s-1)},
 \end{equation}
 \begin{equation}
-A^{(s)} = S^{(s)\top} A^{(s-1)} S^{(s)}.
+\mathcal{A}^{(s)} = S^{(s)\top} \mathcal{A}^{(s-1)} S^{(s)}.
 \end{equation}
 分组矩阵既可以由地理距离、谱聚类等先验知识构造，也可以通过图池化或注意力机制从数据中学习。若使用可学习的分组矩阵，则可通过对分组概率进行 Softmax 归一化保证每个节点到上层节点的贡献之和为 1。为了将粗尺度特征与原始尺度特征联合使用，多尺度融合通常可写为
 \begin{equation}
@@ -328,7 +325,7 @@ H = \sum_{s=1}^{S} \alpha_s \, \mathrm{Upsample}_s\!\left(H^{(s)}\right),
 \begin{equation}
 s_{ij}=\frac{x_i^{\top}x_j}{\left\|x_i\right\|\left\|x_j\right\|},
 \end{equation}
-其中 $x_i$ 和 $x_j$ 分别为节点 $i$ 和节点 $j$ 的特征。选择相似度最高的若干节点作为关键节点，并由关键节点诱导子图得到关键节点邻接矩阵 $A^{(p)}$。随后，模型在原始图 $\mathcal{G}$ 和关键节点图 $\mathcal{G}^{(p)}$ 上分别进行时空特征提取，并通过跨尺度融合将两类表示结合。该设计降低了冗余节点带来的计算和噪声影响，同时保留原始图细节和关键节点图上的宏观结构。
+其中 $x_i$ 和 $x_j$ 分别为节点 $i$ 和节点 $j$ 的特征。选择相似度最高的若干节点作为关键节点，并由关键节点诱导子图得到关键节点邻接矩阵 $\mathcal{A}^{(p)}$。随后，模型在原始图 $\mathcal{G}$ 和关键节点图 $\mathcal{G}^{(p)}$ 上分别进行时空特征提取，并通过跨尺度融合将两类表示结合。该设计降低了冗余节点带来的计算和噪声影响，同时保留原始图细节和关键节点图上的宏观结构。
 
 其他多尺度空间建模的方法也通过先验或数据驱动的方式提取不同空间层次的特征。HGCN~\cite{hgcn} 基于距离邻接矩阵进行谱聚类，构造层次化空间图，并在不同尺度上分别执行时空图神经网络，以捕捉从局部道路到区域交通的不同依赖；HSTGL~\cite{hstgl} 从交通连通性和地理相关性出发学习微观图与宏观图，并通过元路径聚合融合两种语义；PyGNN~\cite{pygnn} 从图采样和图过滤的角度学习多尺度解耦表示，通过金字塔采样逐步缩小图规模；MAGNN~\cite{magnn} 则通过多尺度自适应图学习增强一般多元时间序列的空间依赖建模能力。上述方法表明，多尺度图表示有助于同时捕捉局部路网结构和区域级交通模式。然而，现有空间多尺度方法通常依赖人工先验确定尺度，且尺度数量固定，难以根据当前交通状态自适应调整并实现灵活融合。
 
