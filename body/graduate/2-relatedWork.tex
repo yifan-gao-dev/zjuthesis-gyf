@@ -145,7 +145,7 @@ h'' = \mathrm{LayerNorm}\!\left(h' + \mathrm{FFN}\!\left(h'\right)\right),
 \end{equation}
 标准自注意力的时间和空间复杂度均为 $O(L^{2} d_m)$，其中 $L$ 为序列长度。当预测步长较大时，长序列带来的计算开销和内存占用成为 Transformer 应用于时序预测的主要瓶颈。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch2-informer-pipeline.pdf}
     \caption{Informer~\cite{informer} 框架示意图}
     \label{fig:ch2-informer}
@@ -188,7 +188,7 @@ H^{(s)} = \mathrm{Encoder}_s\!\left(X^{(s)}\right),
 \end{equation}
 其中 $S$ 为尺度数量，$\mathrm{Upsample}_s(\cdot)$ 将第 $s$ 个尺度表示恢复到原始时间分辨率。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch2-pathformer-pipeline.pdf}
     \caption{Pathformer~\cite{pathformer}架构示意图}
     \label{fig:ch2-pathformer}
@@ -270,7 +270,7 @@ Z = \sigma\!\left(\tilde{D}^{-\frac{1}{2}} \tilde{\mathcal{A}} \tilde{D}^{-\frac
 \end{equation}
 其中 $X$ 为节点特征矩阵，$W$ 为可学习权重，$\sigma(\cdot)$ 为激活函数。该形式可以理解为先对邻域特征进行归一化加权平均，再通过线性变换和非线性激活得到新的节点表示。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch2-stgcn-pipeline.pdf}
     \caption{STGCN~\cite{stgcn} 时间多尺度建模示意图}
     \label{fig:ch2-stgcn}
@@ -316,7 +316,7 @@ H = \sum_{s=1}^{S} \alpha_s \, \mathrm{Upsample}_s\!\left(H^{(s)}\right),
 \end{equation}
 其中 $\alpha_s$ 为尺度权重，可通过注意力或可学习标量获得，$\mathrm{Upsample}_s(\cdot)$ 利用 $S^{(s)}$ 的转置或插值将第 $s$ 个尺度表示映射回原始节点空间。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch2-stpgnn-pipeline.pdf}
     \caption{STPGNN~\cite{stpgnn}架构示意图}
     \label{fig:ch2-stpgnn}
@@ -365,7 +365,7 @@ h_i(x) = \left(x W_{g}\right)_i + \mathrm{Softplus}\!\left(\left(x W_{n}\right)_
 其中 $\alpha$ 为平衡系数。稀疏激活使模型容量可以随专家数量增加而扩展，而实际计算量仅与激活的专家数量相关。在训练稳定性方面，还可以为每个专家设置容量上限，当被路由到某个专家的令牌数超过容量时，超出部分进入残差路径或继续传递给下一层，从而避免单个专家因负载过大而成为训练瓶颈。
 
 \subsection{面向时空预测的混合专家方法}
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch2-st-moe-pipeline.pdf}
     \caption{ST-MoE~\cite{st-moe}架构示意图}
     \label{fig:ch2-stmoe}

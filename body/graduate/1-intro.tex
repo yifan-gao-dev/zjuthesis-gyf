@@ -18,14 +18,14 @@
 
 时间序列预测旨在根据历史观测对未来若干时刻的取值进行推断，是时序数据挖掘中的基础任务~\cite{kim2024comprehensive,wen2023transformers,tkde-dist}。早期深度学习方法主要沿循环神经网络、卷积神经网络和图神经网络三类结构展开。以循环神经网络为基础的方法利用序列递归建模捕捉时间依赖，例如 DeepAR~\cite{deepar}将自回归思想与循环网络相结合，用于短期序列预测；以卷积神经网络为基础的方法通过时间卷积和局部感受野提取时序特征，具有训练高效、易于并行化的优点~\cite{micn,cnn_related1}；以图神经网络为基础的方法~\cite{tkde-vars, gnn4ts-survey, tkde-star, zheng2025multi}则把变量映射为图节点，通过学习变量之间的隐式关系辅助预测，适用于变量之间存在显著相关性的多元序列。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/transformer.pdf}
     \caption{Transformer 网络结构与序列建模示意图~\cite{attention}}
     \label{fig:ch1-transformer}
 \end{figure}
 在此基础上，Transformer~\cite{attention} 的兴起进一步提升了长程时序建模能力。图~\ref{fig:ch1-transformer}展示了 Transformer 的结构框架与序列建模的过程。Informer~\cite{informer}通过稀疏注意力降低长序列建模的计算复杂度；Autoformer~\cite{autoformer}引入序列分解与自相关机制，以显式刻画趋势和周期成分；PatchTST~\cite{patchtst}将时间序列切分为若干时间块并建模块间依赖；Crossformer~\cite{crossformer}同时关注时间维度和变量维度的跨维依赖；iTransformer~\cite{itransformer}则把变量作为令牌进行处理，使注意力机制更适合建模变量间关系。与此同时，DLinear~\cite{dlinear}等线性模型表明，在部分时序预测基准上，简单线性结构同样具有较强的竞争力，促使研究者重新审视模型归纳偏置与任务特性之间的匹配。除了模型结构之外，真实时间序列中的分布漂移和非平稳性同样受到广泛关注。AdaRNN~\cite{adarnn}通过域适应缓解时序数据中的分布变化；Dish-TS~\cite{dishts}对序列分布进行显式调整；RevIN~\cite{revin}利用可逆实例归一化对齐训练和测试分布；Non-stationary Transformers~\cite{ns-trans}则通过去平稳化注意力增强模型对非平稳序列的适应性。这些工作分别从表示能力和分布稳定性两个方面提升了深度时序模型的预测性能。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch1-glaff-pipeline.pdf}
     \caption{GLAFF~\cite{glaff}网络结构示意图}
     \label{fig:ch1-glaff}
@@ -40,14 +40,14 @@
 
 \subsection{基于多尺度建模的时序时空预测方法}
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch1-timemixer-pipeline.pdf}
     \caption{TimeMixer~\cite{timemixer} 时间多尺度建模示意图}
     \label{fig:ch1-timemixer}
 \end{figure}
 时间序列在不同时间尺度上往往表现出不同的模式：较大时间粒度上的趋势信息和较小时间粒度上的周期性、局部波动信息分别具有不同的建模价值。以 TimeMixer~\cite{timemixer} 为代表的工作采用了时间多尺度的思想，对时间序列进行多个时间尺度下的特征提取。如图~\ref{fig:ch1-timemixer}所示，TimeMixer 首先对历史序列进行多尺度下采样，并在每个尺度上将其分解为季节项和趋势项，再通过 Past-Decomposable-Mixing 机制分别对季节项进行自底向上的融合、对趋势项进行自顶向下的融合；Pyraformer~\cite{pyraformer}采用金字塔注意力在多个时间尺度上建模长程依赖；SCINet~\cite{scinet}通过二分下采样树进行层次化分析；Pathformer~\cite{pathformer}将输入自适应划分为不同长度的分块，以提取尺度特异性特征；PDF~\cite{pdf}则从周期解耦的角度对长时预测进行建模。在频域建模方面，FITS~\cite{fits}、FreTS~\cite{frets}和 FilterNet~\cite{filternet}等工作利用快速傅里叶变换或可学习频率滤波器提取周期性信息，在保持轻量化的同时取得较强的时序表示能力。这些方法有效扩展了单一尺度模型的表示能力，但大多在不同通道之间共享参数，难以充分捕捉不同变量在时间分布和多尺度模式上的差异。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/ch1-pygnn-pipeline.pdf}
     \caption{PyGNN~\cite{pygnn} 空间多尺度建模示意图}
     \label{fig:ch1-pygnn}
@@ -57,7 +57,7 @@
 总体来看，多尺度建模已经在时序预测和交通预测中展现出明显优势，但仍存在两方面的不足。一方面，时间多尺度方法通常对所有通道使用统一的尺度划分和参数集合，忽略了通道间的时间分布差异；另一方面，空间多尺度方法通常依赖人工先验构造有限数量的尺度，缺乏数据驱动的尺度构造和自适应融合机制。因此，本文后续章节将针对时间多尺度方法通道共享参数、空间多尺度方法依赖先验且尺度固定等问题，分别探索面向通道分布差异的多尺度时序建模方法和数据驱动的自适应空间多尺度图建模方法。
 
 \subsection{基于混合专家的时序时空预测方法}
-\begin{figure}[t!]
+\begin{figure}[ht]
     \includegraphics[width=\linewidth]{figure/two-type-moe.pdf}
     \caption{全激活混合专家与稀疏激活混合专家示意图~\cite{tkde-moe-llm-survey}}
     \label{fig:ch1-two-moe}
@@ -82,7 +82,7 @@
 
 通过上述两项研究，本文构建了一条由一般多元时间序列预测到时空交通预测递进的研究路径。前者仅利用多个时间变量的历史数据和时间戳完成多元时序数据的建模与预测；后者则根据交通传感器的历史流量数据，并额外利用传感器间的空间邻接关系，完成时空交通数据的建模与预测。两者共同探索了在多元时序时空数据存在分布差异的情况下，如何根据数据形式和不同数据特性，设计适配的建模与训练方法，进而系统性地应对时空数据的时空非平稳性和变量间数据分布的异质性。本文提出的方法在多个公开数据集上进行了验证，实验结果表明所提方法在两类任务上均取得了较为优越的性能表现，为后续相关研究提供了有益的参考。整体论文框架如图~\ref{fig:framework}所示。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{figure/overall.pdf}
 \caption{论文整体框架图}

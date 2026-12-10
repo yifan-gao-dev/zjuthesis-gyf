@@ -19,7 +19,7 @@ f_{\theta}:\left({X},{T}_{hist},{T}_{future}\right)
 
 本章提出方法的整体框架如图~\ref{fig:ch3_framework} 所示。模型以历史观测、历史时间戳和未来时间戳作为输入，充分利用时间序列中的观测信息与时间先验。首先对时间序列进行实例归一化~\cite{revin}，以对齐训练和测试数据的分布。随后，归一化数据分别进入两个主要模块：第~\ref{sec:ch3_msmoe} 节所述多尺度特征提取混合专家模块采用通道独立的路由网络，将不同变量分配到相应的多尺度特征提取专家；路由后的序列被下采样到多个尺度，并分解为趋势项和季节项，随后分别进行融合并得到该变量的时序特征，所有专家输出聚合为多尺度时序特征 $X_{feat}$。与此同时，第~\ref{sec:ch3_mcm} 节所述多变量相关建模模块将时间序列变换到频域，利用可学习马氏矩阵提取变量之间的相关关系，生成相关性矩阵 $\mathcal{M}_{cor}$。最后，第~\ref{sec:ch3_tdcam} 节所述时间戳双向交叉注意力模块融合多尺度时序特征 $X_{feat}$、相关性矩阵 $\mathcal{M}_{cor}$、归一化时间序列和时间戳信息，通过双向交叉注意力生成最终预测，并引入辅助约束损失。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{figure/bim3-pipeline.pdf}
 \caption{多尺度时序混合专家与双向时间戳依赖建模的多元时序预测框架图}
@@ -128,7 +128,7 @@ k_{i,j}=\frac{1}{D_{i,j}+\delta},
 \end{equation}
 其中 $\tau$ 为温度系数。前向传播取硬采样结果以得到 $\{0,1\}$ 掩码，反向传播通过直通估计器将梯度传递至 $P_{i,j}$，从而在训练过程中端到端地学习变量间的稀疏相关结构。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=0.95\linewidth]{figure/bim3-tdcam.pdf}
     \caption{时间戳双向交叉注意力模块结构图}
@@ -428,14 +428,14 @@ V_{cons}=\mathrm{Mapper}\!\left(\hat{Y}_{cons}\right).
 第三，不同领域的数据集最优专家数存在差异。例如医疗领域的 ILI 在 $E=2$ 时最佳，而金融领域的 Exchange 在 $E=5$ 时最佳；该结果说明，数据分布不同，多尺度特征提取混合专家模块的最佳专家数量也存在差异。
 
 \noindent\textbf{尺度数量的影响\ \ } 图~\ref{fig:ch3-multiScaleVars}分析了不同尺度数量（$S$）在不同预测长度下的表现。具体而言，较短预测长度，如 $96,192$，更依赖细粒度信息，因此较小尺度数量（$S=1,2$）通常表现更好；较长预测长度，如 $336,720$，更依赖趋势信息，因此较大尺度数量（$S=3$）更有优势。这表明更短的预测长度更加依靠局部细节信息，而更长的预测长度更依赖于趋势性信息。随着尺度增加，趋势信息变得更加突出，但尺度过小或过大都会限制特征多样性或造成信息损失。为兼顾精度和效率，本章在不同数据集上选择表现最佳的尺度数量。
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch3-multiScaleVars.png}
     \caption{多元时间序列预测方法在不同尺度数量下的对比实验}
     \label{fig:ch3-multiScaleVars}
 \end{figure}
 % \vspace{-3em}
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch3-lookBackVars.png}
     \caption{多元时间序列预测在不同回看窗口下的对比实验}
@@ -446,19 +446,19 @@ V_{cons}=\mathrm{Mapper}\!\left(\hat{Y}_{cons}\right).
 
 \subsection{预测结果可视化}
 本节将本章方法在部分数据集上的预测结果与真值进行了可视化。回看窗口长度为 96，预测长度为 96。图~\ref{fig:ch3-predVis-Electricity}、图~\ref{fig:ch3-predVis-ETTm1} 和图~\ref{fig:ch3-predVis-traffic} 依次为 Electricity、ETTm1 和 Traffic 上的预测可视化结果。真值（Ground Truth）折线为蓝色，预测（Prediction）折线为橙色。 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch3-predVis-ECL.png}
     \caption{多元时间序列预测方法在 Electricity 数据集上的预测结果可视化}
     \label{fig:ch3-predVis-Electricity}
 \end{figure}
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch3-predVis-ETTm1.png}
     \caption{多元时间序列预测方法在 ETTm1 数据集上的预测结果可视化}
     \label{fig:ch3-predVis-ETTm1}
 \end{figure}
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch3-predVis-Traffic.png}
     \caption{多元时间序列预测方法在 Traffic 数据集上的预测结果可视化}

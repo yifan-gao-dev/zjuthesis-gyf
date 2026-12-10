@@ -63,7 +63,7 @@ f_{\theta}:\left(X,\mathcal{G}\right)\mapsto Y_\mathrm{pred}.
 
 整体框架如图~\ref{fig:ch4_framework} 所示。首先，如第~\ref{sec:ch4_encoder} 节所述，将历史交通数据和时刻信息编码为原始图节点嵌入 $X_{enc}$。随后，该嵌入由两个模块并行处理。空间多尺度混合专家模块见第~\ref{sec:ch4_smsmoe} 节，其首先通过图池化将原始图下采样为多个空间尺度；得到的各尺度子图与原图一起由对应尺度专家处理，每个尺度专家使用图卷积和可学习骨架节点交叉注意力提取尺度特异性特征，并由尺度自适应融合模块进行自适应聚合，得到空间多尺度特征 $X_{SMS}$。静态—动态双混合专家模块见第~\ref{sec:ch4_sdmoe} 节，其通过静态图混合专家和动态图混合专家分别建模静态与动态模式：静态图专家将原始图路由到基于图卷积的专家以捕获显式拓扑结构，动态图专家使用节点级全注意力隐式构造动态图；两类输出拼接为 $X_{SD}$。最后，第~\ref{sec:ch4_fusion} 节所述融合模块将 $X_{SMS}$ 与 $X_{SD}$ 通过门控融合层和 MLP 进一步整合，并由预测层输出未来交通数据。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{figure/adams-moe-pipeline.pdf}
 \caption{自适应空间多尺度建模与时空静动态混合专家的交通预测框架图}
@@ -843,7 +843,7 @@ Y_\mathrm{pred}=\mathrm{FC}_{\mathrm{predict}}\!\left(H_M\right).
 
 \subsection{可视化分析}
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch4-scale_gate.png}
     \caption{交通时空预测方法在高峰期与非高峰期时段的尺度权重可视化}
@@ -860,28 +860,28 @@ Y_\mathrm{pred}=\mathrm{FC}_{\mathrm{predict}}\!\left(H_M\right).
 
 本节在 METR-LA 和 PEMS04 上可视化静动态双混合专家模块在高峰期和非高峰期时段的专家激活模式。具体而言，本节收集推理阶段 SD-MoE 的专家激活统计，并观察路由行为在高峰期和非高峰期条件下的变化。如图~\ref{fig:vis-routing-metr} 和图~\ref{fig:vis-routing-pems04} 所示，在两个数据集上，DyG-MoE 动态图混合专家（左）和 SG-MoE 静态图混合专家（右）的激活频率在高峰期与非高峰期时段均存在明显差异。这种不同的专家路由模式表明，SD-MoE 能够根据时间交通动态自适应选择不同专家，从而在不同交通条件下自适应捕捉时空模式。
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch4-METR-LA-routing.png}
 \caption{交通时空预测方法在 METR-LA 数据集上的专家路由热力图}
 \label{fig:vis-routing-metr}
 \end{figure}
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch4-PEMS04-routing.png}
     \caption{交通时空预测方法在 PEMS04 数据集上的专家路由热力图}
 \label{fig:vis-routing-pems04}
 \end{figure}
 
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figure/ch4-nodeselection_PEMS-BAY_peak_vs_offfpeak.png}
     \caption{交通时空预测方法在 PEMS-BAY 数据集上的节点选择频率}
     \label{fig:nodeSelect-twoMaps}
     \end{figure}
     
-\begin{figure}[t!]
+\begin{figure}[ht]
     \centering
     \includegraphics[width=0.49\linewidth]{figure/ch4-nodeselection_PEMS-BAY_diff_map.png}
     \hfill
